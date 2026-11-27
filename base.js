@@ -145,6 +145,32 @@
 
   log("Output params:", outputParams);
 
+  // ── Form-tool adapters ───────────────────────────────────────
+  //
+  // Some third-party COD form tools build their own submit payload and never
+  // read the hidden inputs below. They do read click IDs back from their own
+  // storage, so seed it — the visitor's page needs no edits.
+  //
+  // "pa_click_ids": the form reads gclid from the URL, else from this key. Its
+  // backend forwards only gclid to the network, so iOS clicks (gbraid/wbraid,
+  // no gclid) reached it with nothing. Store the gclid slot with the same
+  // gclid → gbraid → wbraid fallback as the map, plus returning visitors'
+  // stored click IDs. Other keys the tool saved (click_id, sub1) are kept.
+  (function seedPaClickIds() {
+    var gclidSlot = sourceValue("gclid");
+    if (!gclidSlot) return;
+    try {
+      var KEY = "pa_click_ids";
+      var data = {};
+      try { data = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { data = {}; }
+      data.gclid = gclidSlot;
+      if (capturedParams.gbraid) data.gbraid = capturedParams.gbraid;
+      if (capturedParams.wbraid) data.wbraid = capturedParams.wbraid;
+      localStorage.setItem(KEY, JSON.stringify(data));
+      log("Seeded " + KEY, data);
+    } catch (e) { }
+  })();
+
   // ── Helpers ────────────────────────────────────────
 
   var idTokenRe = new RegExp(

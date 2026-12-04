@@ -60,13 +60,28 @@
 
   var storedParams = loadStorage() || {};
   var capturedParams = {};
+  var urlSearch = new URLSearchParams(window.location.search);
+
+  // A new ad click replaces the previous one as a whole. Merging key by key
+  // let a return visit with only gbraid keep the old stored gclid, which then
+  // won the gclid → gbraid → wbraid fallback. Same for UTMs: one campaign's
+  // set must not keep a stale utm_term from an earlier one.
+  function urlHasAny(keys) {
+    return keys.some(function (k) {
+      var v = urlSearch.get(k);
+      return v !== null && v !== "" && v !== "null" && v !== "undefined";
+    });
+  }
+  [CLICK_IDS, UTMS].forEach(function (group) {
+    if (!urlHasAny(group)) return;
+    group.forEach(function (k) { delete storedParams[k]; });
+  });
 
   // Merge: stored first, then URL overwrites
   Object.keys(storedParams).forEach(function (k) {
     capturedParams[k] = storedParams[k];
   });
 
-  var urlSearch = new URLSearchParams(window.location.search);
   var hasRelevantParam = false;
 
   urlSearch.forEach(function (val, key) {
@@ -164,6 +179,9 @@
       var data = {};
       try { data = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { data = {}; }
       data.gclid = gclidSlot;
+      // Drop braids from an earlier click so they never outlive the new one
+      delete data.gbraid;
+      delete data.wbraid;
       if (capturedParams.gbraid) data.gbraid = capturedParams.gbraid;
       if (capturedParams.wbraid) data.wbraid = capturedParams.wbraid;
       localStorage.setItem(KEY, JSON.stringify(data));
